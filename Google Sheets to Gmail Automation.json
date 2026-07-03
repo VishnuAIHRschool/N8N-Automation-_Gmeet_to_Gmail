@@ -1,0 +1,134 @@
+{
+  "name": "Google Sheets to Gmail Automation",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6e29fc6c-f37c-47f0-b649-574ad6c2c684",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1FlTGwF37EZo4grqWoWlk2PB9hDNQm_mSnZyvto-X6ZI",
+          "mode": "list",
+          "cachedResultName": "Student Enrollment Data - SE",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FlTGwF37EZo4grqWoWlk2PB9hDNQm_mSnZyvto-X6ZI/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FlTGwF37EZo4grqWoWlk2PB9hDNQm_mSnZyvto-X6ZI/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "f87dfa4e-9a77-4327-8ee7-d57432d187cd",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "F5uNiqqMynzbEF7k",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const recipientEmail = 'vishnutalenthr@gmail.com';\n\nconst rows = $input.all()\n  .map(item => item.json)\n  .filter(row => {\n    const values = Object.values(row).map(value => String(value ?? '').trim());\n\n    // Remove empty rows\n    if (!values.some(value => value !== '')) return false;\n\n    // Remove header row if it comes as data\n    if (values.includes('Student_ID') || values.includes('Name')) return false;\n\n    return true;\n  });\n\nif (rows.length === 0) {\n  return [];\n}\n\nfunction getValue(row, possibleKeys) {\n  for (const key of possibleKeys) {\n    if (row[key] !== undefined && row[key] !== null && String(row[key]).trim() !== '') {\n      return row[key];\n    }\n  }\n  return 'N/A';\n}\n\nfunction escapeHtml(value) {\n  return String(value ?? 'N/A')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#039;');\n}\n\nconst totalStudents = rows.length;\n\nconst feePaidCount = rows.filter(row =>\n  String(getValue(row, ['Fee_Paid', 'Fee Paid', 'fee_paid'])).toLowerCase().trim() === 'yes'\n).length;\n\nconst feePendingCount = totalStudents - feePaidCount;\n\nconst completedCount = rows.filter(row =>\n  String(getValue(row, ['Status', 'status'])).toLowerCase().trim() === 'completed'\n).length;\n\nconst inProgressCount = rows.filter(row =>\n  String(getValue(row, ['Status', 'status'])).toLowerCase().trim() === 'in progress'\n).length;\n\nconst pendingCount = rows.filter(row =>\n  String(getValue(row, ['Status', 'status'])).toLowerCase().trim() === 'pending'\n).length;\n\nconst tableRows = rows.map((row, index) => {\n  const studentId = escapeHtml(getValue(row, ['Student_ID', 'Student ID', 'student_id']));\n  const name = escapeHtml(getValue(row, ['Name', 'name']));\n  const email = escapeHtml(getValue(row, ['Email', 'email']));\n  const course = escapeHtml(getValue(row, ['Course', 'course']));\n  const feePaid = escapeHtml(getValue(row, ['Fee_Paid', 'Fee Paid', 'fee_paid']));\n  const city = escapeHtml(getValue(row, ['City', 'city']));\n  const status = escapeHtml(getValue(row, ['Status', 'status']));\n\n  return `\n    <tr>\n      <td>${index + 1}</td>\n      <td>${studentId}</td>\n      <td>${name}</td>\n      <td>${email}</td>\n      <td>${course}</td>\n      <td>${feePaid}</td>\n      <td>${city}</td>\n      <td>${status}</td>\n    </tr>\n  `;\n}).join('');\n\nconst subject = `Student Enrollment Summary - ${totalStudents} Students`;\n\nconst htmlBody = `\n<!DOCTYPE html>\n<html>\n  <body style=\"font-family: Arial, sans-serif; color: #333333; line-height: 1.5;\">\n    <div style=\"max-width: 900px; margin: auto; border: 1px solid #dddddd; border-radius: 8px; padding: 20px;\">\n      \n      <h2 style=\"color: #1a73e8; margin-bottom: 5px;\">Student Enrollment Summary</h2>\n      <p style=\"margin-top: 0;\">Hi Vishnu,</p>\n      <p>Here is the latest student enrollment summary from the Google Sheet.</p>\n\n      <h3 style=\"color: #333333;\">Overall Summary</h3>\n\n      <table style=\"width: 100%; border-collapse: collapse; margin-bottom: 20px;\">\n        <tr>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\"><strong>Total Students</strong></td>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\">${totalStudents}</td>\n        </tr>\n        <tr>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\"><strong>Fee Paid</strong></td>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\">${feePaidCount}</td>\n        </tr>\n        <tr>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\"><strong>Fee Pending</strong></td>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\">${feePendingCount}</td>\n        </tr>\n        <tr>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\"><strong>Completed</strong></td>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\">${completedCount}</td>\n        </tr>\n        <tr>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\"><strong>In Progress</strong></td>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\">${inProgressCount}</td>\n        </tr>\n        <tr>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\"><strong>Pending</strong></td>\n          <td style=\"border: 1px solid #dddddd; padding: 10px;\">${pendingCount}</td>\n        </tr>\n      </table>\n\n      <h3 style=\"color: #333333;\">Student Details</h3>\n\n      <table style=\"width: 100%; border-collapse: collapse; font-size: 14px;\">\n        <thead>\n          <tr style=\"background-color: #f2f6fc;\">\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">S.No</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">Student ID</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">Name</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">Email</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">Course</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">Fee Paid</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">City</th>\n            <th style=\"border: 1px solid #dddddd; padding: 8px;\">Status</th>\n          </tr>\n        </thead>\n        <tbody>\n          ${tableRows}\n        </tbody>\n      </table>\n\n      <p style=\"margin-top: 25px;\">Regards,<br><strong>Your n8n Automation Bot</strong></p>\n\n    </div>\n  </body>\n</html>\n`;\n\nreturn [\n  {\n    json: {\n      toEmail: recipientEmail,\n      subject,\n      htmlBody\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "6145ad1e-1961-423b-9aca-4f49922d6026",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "7947dfc9-2fb5-4677-b85a-8a79d5a088e1",
+      "name": "Send a message",
+      "webhookId": "bab970f2-1f19-430d-a730-8ac64b10dffa",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "PeHVi4HAu7ns9gxD",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f9b64b58-2296-4914-84b1-b2bb211407ff",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "32c848e6a892c10c4ead16e4ff71bf28d12ec4c94f448f55d95067167d31dbe2"
+  },
+  "nodeGroups": [],
+  "id": "9fJerjNmjvKRtIs2",
+  "tags": []
+}
